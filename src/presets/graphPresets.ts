@@ -14,7 +14,7 @@ export function createClassicExamGraph(): GraphData {
       { id: 'n2', label: 'B', x: 0.34, y: 0.24 },
       { id: 'n3', label: 'C', x: 0.38, y: 0.76 },
       { id: 'n4', label: 'D', x: 0.56, y: 0.22 },
-      { id: 'n5', label: 'E', x: 0.62, y: 0.52 },
+      { id: 'n5', label: 'E', x: 0.62, y: 0.44 },
       { id: 'n6', label: 'F', x: 0.68, y: 0.8 },
       { id: 'n7', label: 'G', x: 0.86, y: 0.5 },
     ],
