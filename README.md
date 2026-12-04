@@ -6,7 +6,7 @@ An interactive, 60fps HTML5 `<canvas>` playground for exploring **A\* Search**, 
 
 ## Key Features
 
-- **Pathfinding Lab (`23 × 47` Weighted Grid)**
+- **Pathfinding Lab (Configurable Grid: `9 × 15` Exam Default, `15 × 29`, `23 × 47`)**
   - **Algorithms**: A\* Search (Manhattan heuristic with tie-breaking), Dijkstra's Algorithm, and BFS.
   - **Weighted Terrain (`5x` Cost)**: Paint `Wall` barriers or `Weight` terrain nodes to observe how Dijkstra and A\* route around expensive terrain while BFS minimizes unweighted hop count.
   - **Live Endpoint Recompute**: Drag the **Start** or **Goal** node after a search completes to watch the optimal path recompute in real time.

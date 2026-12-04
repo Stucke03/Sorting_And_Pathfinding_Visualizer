@@ -5,6 +5,8 @@ import { ArrayPresetId } from '../presets/arrayPresets';
 import { GridPresetId } from '../presets/gridPresets';
 import {
   BrushTool,
+  GRID_SIZES,
+  GridSizePresetId,
   PathAlgorithmId,
   PlaygroundMode,
   SortAlgorithmId,
@@ -19,6 +21,8 @@ interface TopNavProps {
   onSortAlgoChange: (algo: SortAlgorithmId) => void;
   brush: BrushTool;
   onBrushChange: (brush: BrushTool) => void;
+  gridSize: GridSizePresetId;
+  onGridSizeChange: (size: GridSizePresetId) => void;
   onGridPreset: (preset: GridPresetId) => void;
   onClearPath: () => void;
   onResetBoard: () => void;
@@ -29,6 +33,7 @@ interface TopNavProps {
 
 const PATH_IDS: PathAlgorithmId[] = ['astar', 'dijkstra', 'bfs'];
 const SORT_IDS: SortAlgorithmId[] = ['quicksort', 'mergesort'];
+const GRID_SIZE_IDS: GridSizePresetId[] = ['exam', 'standard', 'large'];
 
 export const TopNav: React.FC<TopNavProps> = ({
   mode,
@@ -39,6 +44,8 @@ export const TopNav: React.FC<TopNavProps> = ({
   onSortAlgoChange,
   brush,
   onBrushChange,
+  gridSize,
+  onGridSizeChange,
   onGridPreset,
   onClearPath,
   onResetBoard,
@@ -134,6 +141,21 @@ export const TopNav: React.FC<TopNavProps> = ({
                 <span className="swatch swatch-erase" />
                 Eraser
               </button>
+            </div>
+
+            <div className="control-group">
+              <span className="group-label">Size</span>
+              {GRID_SIZE_IDS.map((id) => (
+                <button
+                  key={id}
+                  id={`grid-size-${id}-btn`}
+                  type="button"
+                  className={`tool-btn ${gridSize === id ? 'active' : ''}`}
+                  onClick={() => onGridSizeChange(id)}
+                >
+                  {GRID_SIZES[id].label}
+                </button>
+              ))}
             </div>
 
             <div className="control-group">

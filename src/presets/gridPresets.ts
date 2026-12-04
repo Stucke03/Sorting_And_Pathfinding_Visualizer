@@ -8,15 +8,35 @@ import {
 
 export type GridPresetId = 'recursiveMaze' | 'weightedFrontier' | 'randomWalls';
 
-export const DEFAULT_START: GridPos = { row: 11, col: 7 };
-export const DEFAULT_GOAL: GridPos = { row: 11, col: 39 };
+function toOddCoord(val: number, min: number, max: number): number {
+  const clamped = Math.max(min, Math.min(max, val));
+  if (clamped % 2 !== 0) return clamped;
+  return clamped + 1 <= max ? clamped + 1 : Math.max(min, clamped - 1);
+}
+
+export function getDefaultEndpoints(
+  rows = GRID_ROWS,
+  cols = GRID_COLS
+): { start: GridPos; goal: GridPos } {
+  const midRow = toOddCoord(Math.floor(rows / 2), 1, rows - 2);
+  const startCol = toOddCoord(Math.floor(cols * 0.16), 1, cols - 2);
+  const goalCol = toOddCoord(Math.floor(cols * 0.84), 1, cols - 2);
+  return {
+    start: { row: midRow, col: startCol },
+    goal: { row: midRow, col: goalCol },
+  };
+}
+
+export const DEFAULT_START: GridPos = getDefaultEndpoints(GRID_ROWS, GRID_COLS).start;
+export const DEFAULT_GOAL: GridPos = getDefaultEndpoints(GRID_ROWS, GRID_COLS).goal;
 
 export function createEmptyBoard(
   rows = GRID_ROWS,
   cols = GRID_COLS,
-  start: GridPos = { ...DEFAULT_START },
-  goal: GridPos = { ...DEFAULT_GOAL }
+  start?: GridPos,
+  goal?: GridPos
 ): GridBoard {
+  const defaults = getDefaultEndpoints(rows, cols);
   const cells: CellType[][] = Array.from({ length: rows }, () =>
     Array.from({ length: cols }, () => 'empty')
   );
@@ -24,8 +44,8 @@ export function createEmptyBoard(
     rows,
     cols,
     cells,
-    start: { ...start },
-    goal: { ...goal },
+    start: start ? { ...start } : defaults.start,
+    goal: goal ? { ...goal } : defaults.goal,
   };
 }
 
@@ -48,8 +68,8 @@ function randomOddInRange(min: number, max: number): number {
 export function generateRecursiveDivisionMaze(
   rows = GRID_ROWS,
   cols = GRID_COLS,
-  start: GridPos = { ...DEFAULT_START },
-  goal: GridPos = { ...DEFAULT_GOAL }
+  start?: GridPos,
+  goal?: GridPos
 ): GridBoard {
   const board = createEmptyBoard(rows, cols, start, goal);
   const { cells } = board;
@@ -108,8 +128,8 @@ export function generateRecursiveDivisionMaze(
 export function generateRandomWalls(
   rows = GRID_ROWS,
   cols = GRID_COLS,
-  start: GridPos = { ...DEFAULT_START },
-  goal: GridPos = { ...DEFAULT_GOAL }
+  start?: GridPos,
+  goal?: GridPos
 ): GridBoard {
   const board = createEmptyBoard(rows, cols, start, goal);
   for (let r = 0; r < rows; r++) {
@@ -127,16 +147,20 @@ export function generateRandomWalls(
 export function generateWeightedScatter(
   rows = GRID_ROWS,
   cols = GRID_COLS,
-  start: GridPos = { ...DEFAULT_START },
-  goal: GridPos = { ...DEFAULT_GOAL }
+  start?: GridPos,
+  goal?: GridPos
 ): GridBoard {
   const board = createEmptyBoard(rows, cols, start, goal);
+  const bandStart = Math.floor(cols * 0.3);
+  const bandEnd = Math.floor(cols * 0.7);
+  const rowMargin = rows >= 11 ? 2 : 1;
+
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
-      const inCenterBand = c >= 14 && c <= 32;
+      const inCenterBand = c >= bandStart && c <= bandEnd;
       const roll = Math.random();
       if (inCenterBand) {
-        if (roll < 0.45 && r >= 2 && r <= rows - 3) {
+        if (roll < 0.45 && r >= rowMargin && r <= rows - 1 - rowMargin) {
           board.cells[r][c] = 'weight';
         } else if (roll < 0.54) {
           board.cells[r][c] = 'wall';
@@ -155,15 +179,17 @@ export function generateWeightedScatter(
 
 export function generateGridPreset(
   preset: GridPresetId,
-  start: GridPos = { ...DEFAULT_START },
-  goal: GridPos = { ...DEFAULT_GOAL }
+  rows = GRID_ROWS,
+  cols = GRID_COLS,
+  start?: GridPos,
+  goal?: GridPos
 ): GridBoard {
   switch (preset) {
     case 'recursiveMaze':
-      return generateRecursiveDivisionMaze(GRID_ROWS, GRID_COLS, start, goal);
+      return generateRecursiveDivisionMaze(rows, cols, start, goal);
     case 'weightedFrontier':
-      return generateWeightedScatter(GRID_ROWS, GRID_COLS, start, goal);
+      return generateWeightedScatter(rows, cols, start, goal);
     case 'randomWalls':
-      return generateRandomWalls(GRID_ROWS, GRID_COLS, start, goal);
+      return generateRandomWalls(rows, cols, start, goal);
   }
 }

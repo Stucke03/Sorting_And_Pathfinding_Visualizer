@@ -110,4 +110,17 @@ describe('Pathfinding algorithms', () => {
       expect(astar.totalCost).toBe(dijkstra.totalCost);
     }
   });
+
+  it('generates solvable Recursive Division Mazes for Exam (9x15), Mid (15x29), and Large (23x47)', () => {
+    for (const [rows, cols] of [
+      [9, 15],
+      [15, 29],
+      [23, 47],
+    ]) {
+      const maze = generateRecursiveDivisionMaze(rows, cols);
+      const res = runAStar(maze);
+      expect(res.found).toBe(true);
+      expect(res.pathLength).toBeGreaterThan(0);
+    }
+  });
 });

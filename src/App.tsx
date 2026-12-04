@@ -10,19 +10,18 @@ import { buildPathFrame, buildSortFrame } from './engine/frameBuilder';
 import { PlaybackController, PlaybackSnapshot } from './engine/PlaybackController';
 import { ArrayPresetId, generateArrayPreset } from './presets/arrayPresets';
 import {
-  DEFAULT_GOAL,
-  DEFAULT_START,
   GridPresetId,
   createEmptyBoard,
   generateGridPreset,
+  getDefaultEndpoints,
 } from './presets/gridPresets';
 import {
   BrushTool,
   CellType,
-  GRID_COLS,
-  GRID_ROWS,
+  GRID_SIZES,
   GridBoard,
   GridPos,
+  GridSizePresetId,
   PathAlgorithmId,
   PathTraceResult,
   PlaygroundMode,
@@ -35,10 +34,14 @@ export const App: React.FC = () => {
   const [pathAlgo, setPathAlgo] = useState<PathAlgorithmId>('astar');
   const [sortAlgo, setSortAlgo] = useState<SortAlgorithmId>('quicksort');
   const [brush, setBrush] = useState<BrushTool>('wall');
+  const [gridSize, setGridSize] = useState<GridSizePresetId>('exam');
+  const [lastPreset, setLastPreset] = useState<GridPresetId>('weightedFrontier');
 
-  const [board, setBoard] = useState<GridBoard>(() =>
-    generateGridPreset('weightedFrontier', DEFAULT_START, DEFAULT_GOAL)
-  );
+  const [board, setBoard] = useState<GridBoard>(() => {
+    const { rows, cols } = GRID_SIZES.exam;
+    const { start, goal } = getDefaultEndpoints(rows, cols);
+    return generateGridPreset('weightedFrontier', rows, cols, start, goal);
+  });
   const [arraySize, setArraySize] = useState<number>(64);
   const [sortValues, setSortValues] = useState<number[]>(() =>
     generateArrayPreset('random', 64)
@@ -166,15 +169,32 @@ export const App: React.FC = () => {
   const handleGridPreset = useCallback(
     (preset: GridPresetId) => {
       clearTrace();
-      setBoard((prev) => generateGridPreset(preset, prev.start, prev.goal));
+      setLastPreset(preset);
+      setBoard((prev) =>
+        generateGridPreset(preset, prev.rows, prev.cols, prev.start, prev.goal)
+      );
     },
     [clearTrace]
   );
 
+  const handleGridSizeChange = useCallback(
+    (nextSize: GridSizePresetId) => {
+      if (nextSize === gridSize) return;
+      clearTrace();
+      setGridSize(nextSize);
+      const { rows, cols } = GRID_SIZES[nextSize];
+      const { start, goal } = getDefaultEndpoints(rows, cols);
+      setBoard(generateGridPreset(lastPreset, rows, cols, start, goal));
+    },
+    [gridSize, clearTrace, lastPreset]
+  );
+
   const handleResetBoard = useCallback(() => {
     clearTrace();
-    setBoard(createEmptyBoard(GRID_ROWS, GRID_COLS, DEFAULT_START, DEFAULT_GOAL));
-  }, [clearTrace]);
+    const { rows, cols } = GRID_SIZES[gridSize];
+    const { start, goal } = getDefaultEndpoints(rows, cols);
+    setBoard(createEmptyBoard(rows, cols, start, goal));
+  }, [clearTrace, gridSize]);
 
   const handleArraySizeChange = useCallback(
     (nextSize: number) => {
@@ -288,6 +308,8 @@ export const App: React.FC = () => {
         onSortAlgoChange={handleSortAlgoChange}
         brush={brush}
         onBrushChange={setBrush}
+        gridSize={gridSize}
+        onGridSizeChange={handleGridSizeChange}
         onGridPreset={handleGridPreset}
         onClearPath={clearTrace}
         onResetBoard={handleResetBoard}

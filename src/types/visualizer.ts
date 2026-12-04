@@ -5,8 +5,19 @@ export type SortAlgorithmId = 'quicksort' | 'mergesort';
 export type CellType = 'empty' | 'wall' | 'weight';
 export type BrushTool = 'wall' | 'weight' | 'erase';
 
-export const GRID_ROWS = 23; // Odd for Recursive Division maze symmetry
-export const GRID_COLS = 47; // Odd for Recursive Division maze symmetry
+export type GridSizePresetId = 'exam' | 'standard' | 'large';
+
+export const GRID_SIZES: Record<
+  GridSizePresetId,
+  { label: string; rows: number; cols: number }
+> = {
+  exam: { label: 'Exam 9×15', rows: 9, cols: 15 },
+  standard: { label: 'Mid 15×29', rows: 15, cols: 29 },
+  large: { label: 'Large 23×47', rows: 23, cols: 47 },
+};
+
+export const GRID_ROWS = GRID_SIZES.exam.rows;
+export const GRID_COLS = GRID_SIZES.exam.cols;
 export const EMPTY_COST = 1;
 export const WEIGHT_COST = 5;
 
