@@ -11,6 +11,9 @@ An interactive, 60fps HTML5 `<canvas>` playground for exploring **A\* Search**, 
   - **Weighted Terrain (`5x` Cost)**: Paint `Wall` barriers or `Weight` terrain nodes to observe how Dijkstra and A\* route around expensive terrain while BFS minimizes unweighted hop count.
   - **Live Endpoint Recompute**: Drag the **Start** or **Goal** node after a search completes to watch the optimal path recompute in real time.
   - **Board Presets**: *Recursive Division Maze* (parity-invariant guaranteed solvable), *Weighted Frontier*, and *Random Walls*.
+- **Graph Lab (Exam-Style Weighted Node & Edge Builder)**
+  - **Interactive Builder**: Place labeled nodes (`A`, `B`, `C`…), connect weighted edges (`1`–`20`), drag nodes, set `START`/`GOAL`, or load *Exam Graph* and *Diamond Trap* presets.
+  - **Algorithms**: Run A\*, Dijkstra, and BFS with live `g`-distance annotations and edge-weight midpoint badges.
 - **Sorting Lab (`16`–`128` Elements)**
   - **Algorithms**: Lomuto **QuickSort** (with live pivot & subarray range bracket) and top-down **MergeSort** (auxiliary buffer with in-place visual overwrite).
   - **Distributions**: *Random*, *Nearly Sorted*, *Reversed*, and *Few Unique*.

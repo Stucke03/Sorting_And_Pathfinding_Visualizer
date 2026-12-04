@@ -1,14 +1,17 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { runGraphAlgorithm } from './algorithms/graph';
 import { PATH_ALGORITHMS, runPathfinding } from './algorithms/pathfinding';
 import { SORT_ALGORITHMS, runSorting } from './algorithms/sorting';
+import { GraphCanvasView } from './components/GraphCanvasView';
 import { PathCanvasView } from './components/PathCanvasView';
 import { SortCanvasView } from './components/SortCanvasView';
 import { TelemetryStrip } from './components/TelemetryStrip';
 import { TopNav } from './components/TopNav';
 import { TransportBar } from './components/TransportBar';
-import { buildPathFrame, buildSortFrame } from './engine/frameBuilder';
+import { buildGraphFrame, buildPathFrame, buildSortFrame } from './engine/frameBuilder';
 import { PlaybackController, PlaybackSnapshot } from './engine/PlaybackController';
 import { ArrayPresetId, generateArrayPreset } from './presets/arrayPresets';
+import { GraphPresetId, generateGraphPreset } from './presets/graphPresets';
 import {
   GridPresetId,
   createEmptyBoard,
@@ -19,6 +22,9 @@ import {
   BrushTool,
   CellType,
   GRID_SIZES,
+  GraphData,
+  GraphTool,
+  GraphTraceResult,
   GridBoard,
   GridPos,
   GridSizePresetId,
@@ -28,6 +34,17 @@ import {
   SortAlgorithmId,
   SortTraceResult,
 } from './types/visualizer';
+
+function getNextNodeLabel(existingLabels: string[]): string {
+  const used = new Set(existingLabels);
+  for (let i = 0; i < 26; i++) {
+    const ch = String.fromCharCode(65 + i);
+    if (!used.has(ch)) return ch;
+  }
+  let suffix = 1;
+  while (used.has(`N${suffix}`)) suffix++;
+  return `N${suffix}`;
+}
 
 export const App: React.FC = () => {
   const [mode, setMode] = useState<PlaygroundMode>('pathfinding');
@@ -42,12 +59,18 @@ export const App: React.FC = () => {
     const { start, goal } = getDefaultEndpoints(rows, cols);
     return generateGridPreset('weightedFrontier', rows, cols, start, goal);
   });
+
+  const [graphTool, setGraphTool] = useState<GraphTool>('move');
+  const [edgeWeight, setEdgeWeight] = useState<number>(4);
+  const [graph, setGraph] = useState<GraphData>(() => generateGraphPreset('classicExam'));
+
   const [arraySize, setArraySize] = useState<number>(64);
   const [sortValues, setSortValues] = useState<number[]>(() =>
     generateArrayPreset('random', 64)
   );
 
   const [pathTrace, setPathTrace] = useState<PathTraceResult | null>(null);
+  const [graphTrace, setGraphTrace] = useState<GraphTraceResult | null>(null);
   const [sortTrace, setSortTrace] = useState<SortTraceResult | null>(null);
 
   const controllerRef = useRef<PlaybackController | null>(null);
@@ -71,11 +94,17 @@ export const App: React.FC = () => {
   }, [controller]);
 
   const activePathSteps = pathTrace?.steps ?? [];
+  const activeGraphSteps = graphTrace?.steps ?? [];
   const activeSortSteps = sortTrace?.steps ?? [];
 
   const pathFrame = useMemo(
     () => buildPathFrame(board, activePathSteps, mode === 'pathfinding' ? playback.stepIndex : 0),
     [board, activePathSteps, mode, playback.stepIndex]
+  );
+
+  const graphFrame = useMemo(
+    () => buildGraphFrame(graph, activeGraphSteps, mode === 'graph' ? playback.stepIndex : 0),
+    [graph, activeGraphSteps, mode, playback.stepIndex]
   );
 
   const sortFrame = useMemo(
@@ -85,6 +114,7 @@ export const App: React.FC = () => {
 
   const clearTrace = useCallback(() => {
     setPathTrace(null);
+    setGraphTrace(null);
     setSortTrace(null);
     controller.loadTrace(0, false);
   }, [controller]);
@@ -94,8 +124,14 @@ export const App: React.FC = () => {
       if (nextMode === mode) return;
       clearTrace();
       setMode(nextMode);
+      // Use a comfortable default step speed for Graph mode (8 st/s) vs Grid/Sorting (120 st/s)
+      if (nextMode === 'graph' && playback.stepsPerSecond > 30) {
+        controller.setSpeed(8);
+      } else if (nextMode !== 'graph' && playback.stepsPerSecond < 30) {
+        controller.setSpeed(120);
+      }
     },
-    [mode, clearTrace]
+    [mode, clearTrace, playback.stepsPerSecond, controller]
   );
 
   const handlePathAlgoChange = useCallback(
@@ -196,6 +232,114 @@ export const App: React.FC = () => {
     setBoard(createEmptyBoard(rows, cols, start, goal));
   }, [clearTrace, gridSize]);
 
+  // Graph builder handlers
+  const handleMoveGraphNode = useCallback(
+    (nodeId: string, x: number, y: number) => {
+      if (graphTrace) clearTrace();
+      setGraph((prev) => ({
+        ...prev,
+        nodes: prev.nodes.map((n) => (n.id === nodeId ? { ...n, x, y } : n)),
+      }));
+    },
+    [graphTrace, clearTrace]
+  );
+
+  const handleAddGraphNode = useCallback(
+    (x: number, y: number) => {
+      if (graphTrace) clearTrace();
+      setGraph((prev) => {
+        const label = getNextNodeLabel(prev.nodes.map((n) => n.label));
+        const id = `n_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+        const nextNodes = [...prev.nodes, { id, label, x, y }];
+        return {
+          ...prev,
+          nodes: nextNodes,
+          startId: prev.startId ?? id,
+          goalId: prev.goalId ?? (nextNodes.length > 1 ? id : null),
+        };
+      });
+    },
+    [graphTrace, clearTrace]
+  );
+
+  const handleToggleOrUpdateEdge = useCallback(
+    (fromId: string, toId: string, weight: number) => {
+      if (graphTrace) clearTrace();
+      setGraph((prev) => {
+        const existingIdx = prev.edges.findIndex(
+          (e) =>
+            (e.from === fromId && e.to === toId) ||
+            (e.from === toId && e.to === fromId)
+        );
+        if (existingIdx >= 0) {
+          const nextEdges = prev.edges.map((e, idx) =>
+            idx === existingIdx ? { ...e, weight } : e
+          );
+          return { ...prev, edges: nextEdges };
+        }
+        const id = `e_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+        return {
+          ...prev,
+          edges: [...prev.edges, { id, from: fromId, to: toId, weight }],
+        };
+      });
+    },
+    [graphTrace, clearTrace]
+  );
+
+  const handleSetGraphEndpoint = useCallback(
+    (kind: 'start' | 'goal', nodeId: string) => {
+      if (graphTrace) clearTrace();
+      setGraph((prev) => ({
+        ...prev,
+        startId: kind === 'start' ? nodeId : prev.startId,
+        goalId: kind === 'goal' ? nodeId : prev.goalId,
+      }));
+    },
+    [graphTrace, clearTrace]
+  );
+
+  const handleDeleteGraphNode = useCallback(
+    (nodeId: string) => {
+      if (graphTrace) clearTrace();
+      setGraph((prev) => {
+        const nextNodes = prev.nodes.filter((n) => n.id !== nodeId);
+        const nextEdges = prev.edges.filter(
+          (e) => e.from !== nodeId && e.to !== nodeId
+        );
+        return {
+          nodes: nextNodes,
+          edges: nextEdges,
+          startId: prev.startId === nodeId ? nextNodes[0]?.id ?? null : prev.startId,
+          goalId:
+            prev.goalId === nodeId
+              ? nextNodes[nextNodes.length - 1]?.id ?? null
+              : prev.goalId,
+        };
+      });
+    },
+    [graphTrace, clearTrace]
+  );
+
+  const handleDeleteGraphEdge = useCallback(
+    (edgeId: string) => {
+      if (graphTrace) clearTrace();
+      setGraph((prev) => ({
+        ...prev,
+        edges: prev.edges.filter((e) => e.id !== edgeId),
+      }));
+    },
+    [graphTrace, clearTrace]
+  );
+
+  const handleGraphPreset = useCallback(
+    (preset: GraphPresetId) => {
+      clearTrace();
+      setGraph(generateGraphPreset(preset));
+    },
+    [clearTrace]
+  );
+
   const handleArraySizeChange = useCallback(
     (nextSize: number) => {
       clearTrace();
@@ -223,6 +367,14 @@ export const App: React.FC = () => {
           return trace.steps.length;
         }
         return pathTrace.steps.length;
+      } else if (mode === 'graph') {
+        if (!graphTrace) {
+          const trace = runGraphAlgorithm(pathAlgo, graph);
+          setGraphTrace(trace);
+          controller.loadTrace(trace.steps.length, autoPlay);
+          return trace.steps.length;
+        }
+        return graphTrace.steps.length;
       } else {
         if (!sortTrace) {
           const trace = runSorting(sortAlgo, sortValues);
@@ -233,37 +385,52 @@ export const App: React.FC = () => {
         return sortTrace.steps.length;
       }
     },
-    [mode, pathTrace, pathAlgo, board, sortTrace, sortAlgo, sortValues, controller]
+    [
+      mode,
+      pathTrace,
+      pathAlgo,
+      board,
+      graphTrace,
+      graph,
+      sortTrace,
+      sortAlgo,
+      sortValues,
+      controller,
+    ]
   );
 
+  const hasLoadedTrace =
+    mode === 'pathfinding'
+      ? pathTrace !== null
+      : mode === 'graph'
+        ? graphTrace !== null
+        : sortTrace !== null;
+
   const handlePlayPause = useCallback(() => {
-    const hasActiveTrace = mode === 'pathfinding' ? pathTrace !== null : sortTrace !== null;
-    if (!hasActiveTrace) {
+    if (!hasLoadedTrace) {
       ensureTraceLoaded(true);
     } else {
       controller.togglePlay();
     }
-  }, [mode, pathTrace, sortTrace, ensureTraceLoaded, controller]);
+  }, [hasLoadedTrace, ensureTraceLoaded, controller]);
 
   const handleStepForward = useCallback(() => {
-    const hasActiveTrace = mode === 'pathfinding' ? pathTrace !== null : sortTrace !== null;
-    if (!hasActiveTrace) {
+    if (!hasLoadedTrace) {
       ensureTraceLoaded(false);
       controller.stepForward();
     } else {
       controller.stepForward();
     }
-  }, [mode, pathTrace, sortTrace, ensureTraceLoaded, controller]);
+  }, [hasLoadedTrace, ensureTraceLoaded, controller]);
 
   const handleJumpEnd = useCallback(() => {
-    const hasActiveTrace = mode === 'pathfinding' ? pathTrace !== null : sortTrace !== null;
-    if (!hasActiveTrace) {
+    if (!hasLoadedTrace) {
       const len = ensureTraceLoaded(false);
       controller.seek(len);
     } else {
       controller.seek(playback.totalSteps);
     }
-  }, [mode, pathTrace, sortTrace, ensureTraceLoaded, controller, playback.totalSteps]);
+  }, [hasLoadedTrace, ensureTraceLoaded, controller, playback.totalSteps]);
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent): void {
@@ -295,7 +462,7 @@ export const App: React.FC = () => {
   }, [handlePlayPause, handleStepForward, controller, clearTrace]);
 
   const activeMeta =
-    mode === 'pathfinding' ? PATH_ALGORITHMS[pathAlgo] : SORT_ALGORITHMS[sortAlgo];
+    mode === 'sorting' ? SORT_ALGORITHMS[sortAlgo] : PATH_ALGORITHMS[pathAlgo];
 
   return (
     <div className="studio-shell">
@@ -313,6 +480,11 @@ export const App: React.FC = () => {
         onGridPreset={handleGridPreset}
         onClearPath={clearTrace}
         onResetBoard={handleResetBoard}
+        graphTool={graphTool}
+        onGraphToolChange={setGraphTool}
+        edgeWeight={edgeWeight}
+        onEdgeWeightChange={setEdgeWeight}
+        onGraphPreset={handleGraphPreset}
         arraySize={arraySize}
         onArraySizeChange={handleArraySizeChange}
         onArrayPreset={handleArrayPreset}
@@ -341,6 +513,19 @@ export const App: React.FC = () => {
             onPaintCell={handlePaintCell}
             onMoveEndpoint={handleMoveEndpoint}
           />
+        ) : mode === 'graph' ? (
+          <GraphCanvasView
+            graph={graph}
+            frame={graphFrame}
+            tool={graphTool}
+            edgeWeight={edgeWeight}
+            onMoveNode={handleMoveGraphNode}
+            onAddNode={handleAddGraphNode}
+            onToggleOrUpdateEdge={handleToggleOrUpdateEdge}
+            onSetEndpoint={handleSetGraphEndpoint}
+            onDeleteNode={handleDeleteGraphNode}
+            onDeleteEdge={handleDeleteGraphEdge}
+          />
         ) : (
           <SortCanvasView frame={sortFrame} />
         )}
@@ -353,6 +538,8 @@ export const App: React.FC = () => {
         totalSteps={playback.totalSteps}
         pathFrame={pathFrame}
         pathTrace={pathTrace}
+        graphFrame={graphFrame}
+        graphTrace={graphTrace}
         sortFrame={sortFrame}
       />
     </div>

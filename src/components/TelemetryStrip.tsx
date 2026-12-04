@@ -1,6 +1,8 @@
 import React from 'react';
 import {
   AlgorithmMeta,
+  GraphFrame,
+  GraphTraceResult,
   PathFrame,
   PathTraceResult,
   PlaygroundMode,
@@ -14,6 +16,8 @@ interface TelemetryStripProps {
   totalSteps: number;
   pathFrame: PathFrame;
   pathTrace: PathTraceResult | null;
+  graphFrame: GraphFrame;
+  graphTrace: GraphTraceResult | null;
   sortFrame: SortFrame;
 }
 
@@ -24,24 +28,32 @@ export const TelemetryStrip: React.FC<TelemetryStripProps> = ({
   totalSteps,
   pathFrame,
   pathTrace,
+  graphFrame,
+  graphTrace,
   sortFrame,
 }) => {
   const isComplete = totalSteps > 0 && stepIndex >= totalSteps;
 
+  const activeFrame = mode === 'graph' ? graphFrame : pathFrame;
+  const activeTrace = mode === 'graph' ? graphTrace : pathTrace;
+
   let pathStatusLabel = 'Ready';
   let pathStatusClass = 'status-badge';
-  if (mode === 'pathfinding') {
+  if (mode === 'pathfinding' || mode === 'graph') {
     if (stepIndex === 0) {
-      pathStatusLabel = 'Ready — Draw walls or press Visualize';
+      pathStatusLabel =
+        mode === 'graph'
+          ? 'Ready — Build graph or press Visualize'
+          : 'Ready — Draw walls or press Visualize';
     } else if (!isComplete) {
       pathStatusLabel = 'Stepping…';
-    } else if (pathTrace && !pathTrace.found) {
+    } else if (activeTrace && !activeTrace.found) {
       pathStatusLabel = 'Target Unreachable';
       pathStatusClass = 'status-badge unreachable';
     } else if (
       meta.id === 'bfs' &&
-      pathTrace &&
-      pathTrace.totalCost > pathTrace.pathLength
+      activeTrace &&
+      activeTrace.totalCost > activeTrace.pathLength
     ) {
       pathStatusLabel = 'Suboptimal Weighted Path (BFS ignores weights)';
       pathStatusClass = 'status-badge suboptimal';
@@ -54,24 +66,24 @@ export const TelemetryStrip: React.FC<TelemetryStripProps> = ({
   return (
     <footer className="panel telemetry-strip">
       <div className="telemetry-metrics">
-        {mode === 'pathfinding' ? (
+        {mode === 'pathfinding' || mode === 'graph' ? (
           <>
             <div className="metric-cards">
               <div className="metric-item">
                 <span className="metric-label">Visited Nodes</span>
-                <span className="metric-value mono-num">{pathFrame.visitedSoFar}</span>
+                <span className="metric-value mono-num">{activeFrame.visitedSoFar}</span>
               </div>
               <div className="metric-item">
                 <span className="metric-label">Frontier Size</span>
-                <span className="metric-value mono-num">{pathFrame.frontierCount}</span>
+                <span className="metric-value mono-num">{activeFrame.frontierCount}</span>
               </div>
               <div className="metric-item">
                 <span className="metric-label">Path Length (Hops)</span>
-                <span className="metric-value mono-num">{pathFrame.pathLengthSoFar}</span>
+                <span className="metric-value mono-num">{activeFrame.pathLengthSoFar}</span>
               </div>
               <div className="metric-item">
                 <span className="metric-label">Total Cost (Weights)</span>
-                <span className="metric-value mono-num">{pathFrame.costSoFar}</span>
+                <span className="metric-value mono-num">{activeFrame.costSoFar}</span>
               </div>
             </div>
             <span className={pathStatusClass}>{pathStatusLabel}</span>
@@ -119,7 +131,7 @@ export const TelemetryStrip: React.FC<TelemetryStripProps> = ({
         </div>
 
         <div className="legend-list" aria-label="Color key">
-          {mode === 'pathfinding' ? (
+          {mode === 'pathfinding' || mode === 'graph' ? (
             <>
               <span className="legend-item">
                 <span className="legend-dot" style={{ backgroundColor: '#10B981' }} />
@@ -139,7 +151,7 @@ export const TelemetryStrip: React.FC<TelemetryStripProps> = ({
               </span>
               <span className="legend-item">
                 <span className="legend-dot" style={{ backgroundColor: '#F59E0B' }} />
-                Path / Weight (5x)
+                {mode === 'graph' ? 'Optimal Path' : 'Path / Weight (5x)'}
               </span>
             </>
           ) : (

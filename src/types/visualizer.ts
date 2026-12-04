@@ -1,6 +1,7 @@
-export type PlaygroundMode = 'pathfinding' | 'sorting';
+export type PlaygroundMode = 'pathfinding' | 'graph' | 'sorting';
 export type PathAlgorithmId = 'astar' | 'dijkstra' | 'bfs';
 export type SortAlgorithmId = 'quicksort' | 'mergesort';
+export type GraphTool = 'move' | 'addNode' | 'addEdge' | 'setStart' | 'setGoal' | 'delete';
 
 export type CellType = 'empty' | 'wall' | 'weight';
 export type BrushTool = 'wall' | 'weight' | 'erase';
@@ -106,4 +107,52 @@ export interface AlgorithmMeta {
   weighted: boolean;
   optimal: boolean;
   summary: string;
+}
+
+export interface GraphNode {
+  id: string;
+  label: string;
+  /** Normalized coordinates in [0, 1] relative to canvas stage */
+  x: number;
+  y: number;
+}
+
+export interface GraphEdge {
+  id: string;
+  from: string;
+  to: string;
+  weight: number;
+}
+
+export interface GraphData {
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+  startId: string | null;
+  goalId: string | null;
+}
+
+export type GraphStep =
+  | { type: 'enqueue'; nodeId: string; g: number; f: number; viaEdgeId?: string }
+  | { type: 'visit'; nodeId: string; g: number }
+  | { type: 'path'; nodeId: string; edgeId?: string; costSoFar: number };
+
+export interface GraphTraceResult {
+  steps: GraphStep[];
+  found: boolean;
+  visitedCount: number;
+  pathLength: number;
+  totalCost: number;
+}
+
+export interface GraphFrame {
+  nodeStates: Record<string, CellVisualState>;
+  nodeDistances: Record<string, number>;
+  activeNodeId: string | null;
+  activeEdgeIds: Set<string>;
+  pathNodeIds: string[];
+  pathEdgeIds: Set<string>;
+  visitedSoFar: number;
+  frontierCount: number;
+  pathLengthSoFar: number;
+  costSoFar: number;
 }

@@ -1,6 +1,9 @@
 import {
   BarVisualState,
   CellVisualState,
+  GraphData,
+  GraphFrame,
+  GraphStep,
   GridBoard,
   GridPos,
   PathFrame,
@@ -134,5 +137,78 @@ export function buildSortFrame(
     activeRange,
     comparisonsSoFar,
     writesSoFar,
+  };
+}
+
+export function buildGraphFrame(
+  graph: GraphData,
+  steps: GraphStep[],
+  stepCount: number
+): GraphFrame {
+  const count = Math.max(0, Math.min(stepCount, steps.length));
+  const nodeStates: Record<string, CellVisualState> = {};
+  const nodeDistances: Record<string, number> = {};
+  for (const node of graph.nodes) {
+    nodeStates[node.id] = CellVisualState.Unvisited;
+  }
+
+  let activeNodeId: string | null = null;
+  const activeEdgeIds = new Set<string>();
+  const pathNodeIds: string[] = [];
+  const pathEdgeIds = new Set<string>();
+  let visitedSoFar = 0;
+  let frontierCount = 0;
+  let pathLengthSoFar = 0;
+  let costSoFar = 0;
+
+  for (let i = 0; i < count; i++) {
+    const step = steps[i];
+    if (step.type === 'enqueue') {
+      const prev = nodeStates[step.nodeId] ?? CellVisualState.Unvisited;
+      if (prev === CellVisualState.Unvisited) {
+        nodeStates[step.nodeId] = CellVisualState.Frontier;
+        frontierCount++;
+      }
+      const prevDist = nodeDistances[step.nodeId];
+      if (prevDist === undefined || step.g < prevDist) {
+        nodeDistances[step.nodeId] = step.g;
+      }
+      if (step.viaEdgeId) {
+        activeEdgeIds.add(step.viaEdgeId);
+      }
+    } else if (step.type === 'visit') {
+      const prev = nodeStates[step.nodeId] ?? CellVisualState.Unvisited;
+      if (prev === CellVisualState.Frontier) {
+        frontierCount = Math.max(0, frontierCount - 1);
+      }
+      if (prev !== CellVisualState.Visited && prev !== CellVisualState.Path) {
+        visitedSoFar++;
+      }
+      nodeStates[step.nodeId] = CellVisualState.Visited;
+      nodeDistances[step.nodeId] = step.g;
+      activeNodeId = step.nodeId;
+    } else {
+      nodeStates[step.nodeId] = CellVisualState.Path;
+      pathNodeIds.push(step.nodeId);
+      if (step.edgeId) {
+        pathEdgeIds.add(step.edgeId);
+      }
+      pathLengthSoFar = Math.max(0, pathNodeIds.length - 1);
+      costSoFar = step.costSoFar;
+      activeNodeId = step.nodeId;
+    }
+  }
+
+  return {
+    nodeStates,
+    nodeDistances,
+    activeNodeId,
+    activeEdgeIds,
+    pathNodeIds,
+    pathEdgeIds,
+    visitedSoFar,
+    frontierCount,
+    pathLengthSoFar,
+    costSoFar,
   };
 }

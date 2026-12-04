@@ -2,10 +2,12 @@ import React from 'react';
 import { PATH_ALGORITHMS } from '../algorithms/pathfinding';
 import { SORT_ALGORITHMS } from '../algorithms/sorting';
 import { ArrayPresetId } from '../presets/arrayPresets';
+import { GraphPresetId } from '../presets/graphPresets';
 import { GridPresetId } from '../presets/gridPresets';
 import {
   BrushTool,
   GRID_SIZES,
+  GraphTool,
   GridSizePresetId,
   PathAlgorithmId,
   PlaygroundMode,
@@ -26,6 +28,11 @@ interface TopNavProps {
   onGridPreset: (preset: GridPresetId) => void;
   onClearPath: () => void;
   onResetBoard: () => void;
+  graphTool: GraphTool;
+  onGraphToolChange: (tool: GraphTool) => void;
+  edgeWeight: number;
+  onEdgeWeightChange: (weight: number) => void;
+  onGraphPreset: (preset: GraphPresetId) => void;
   arraySize: number;
   onArraySizeChange: (size: number) => void;
   onArrayPreset: (preset: ArrayPresetId) => void;
@@ -34,6 +41,15 @@ interface TopNavProps {
 const PATH_IDS: PathAlgorithmId[] = ['astar', 'dijkstra', 'bfs'];
 const SORT_IDS: SortAlgorithmId[] = ['quicksort', 'mergesort'];
 const GRID_SIZE_IDS: GridSizePresetId[] = ['exam', 'standard', 'large'];
+
+const GRAPH_TOOLS: { id: GraphTool; label: string }[] = [
+  { id: 'move', label: 'Move' },
+  { id: 'addNode', label: '+ Node' },
+  { id: 'addEdge', label: '+ Edge' },
+  { id: 'setStart', label: 'Start' },
+  { id: 'setGoal', label: 'Goal' },
+  { id: 'delete', label: 'Delete' },
+];
 
 export const TopNav: React.FC<TopNavProps> = ({
   mode,
@@ -49,6 +65,11 @@ export const TopNav: React.FC<TopNavProps> = ({
   onGridPreset,
   onClearPath,
   onResetBoard,
+  graphTool,
+  onGraphToolChange,
+  edgeWeight,
+  onEdgeWeightChange,
+  onGraphPreset,
   arraySize,
   onArraySizeChange,
   onArrayPreset,
@@ -67,7 +88,17 @@ export const TopNav: React.FC<TopNavProps> = ({
               className={`segment-btn ${mode === 'pathfinding' ? 'active' : ''}`}
               onClick={() => onModeChange('pathfinding')}
             >
-              Pathfinding
+              Grid
+            </button>
+            <button
+              id="mode-graph-btn"
+              type="button"
+              role="tab"
+              aria-selected={mode === 'graph'}
+              className={`segment-btn ${mode === 'graph' ? 'active' : ''}`}
+              onClick={() => onModeChange('graph')}
+            >
+              Graph
             </button>
             <button
               id="mode-sorting-btn"
@@ -83,19 +114,8 @@ export const TopNav: React.FC<TopNavProps> = ({
         </div>
 
         <div className="algo-pills" role="group" aria-label="Algorithm selector">
-          {mode === 'pathfinding'
-            ? PATH_IDS.map((id) => (
-                <button
-                  key={id}
-                  id={`algo-${id}-btn`}
-                  type="button"
-                  className={`pill-btn ${pathAlgo === id ? 'active' : ''}`}
-                  onClick={() => onPathAlgoChange(id)}
-                >
-                  {PATH_ALGORITHMS[id].name}
-                </button>
-              ))
-            : SORT_IDS.map((id) => (
+          {mode === 'sorting'
+            ? SORT_IDS.map((id) => (
                 <button
                   key={id}
                   id={`algo-${id}-btn`}
@@ -104,6 +124,17 @@ export const TopNav: React.FC<TopNavProps> = ({
                   onClick={() => onSortAlgoChange(id)}
                 >
                   {SORT_ALGORITHMS[id].name}
+                </button>
+              ))
+            : PATH_IDS.map((id) => (
+                <button
+                  key={id}
+                  id={`algo-${id}-btn`}
+                  type="button"
+                  className={`pill-btn ${pathAlgo === id ? 'active' : ''}`}
+                  onClick={() => onPathAlgoChange(id)}
+                >
+                  {PATH_ALGORITHMS[id].name}
                 </button>
               ))}
         </div>
@@ -199,6 +230,87 @@ export const TopNav: React.FC<TopNavProps> = ({
                 onClick={onResetBoard}
               >
                 Reset Board
+              </button>
+            </div>
+          </>
+        ) : mode === 'graph' ? (
+          <>
+            <div className="control-group">
+              <span className="group-label">Tool</span>
+              {GRAPH_TOOLS.map((t) => (
+                <button
+                  key={t.id}
+                  id={`graph-tool-${t.id}-btn`}
+                  type="button"
+                  className={`tool-btn ${graphTool === t.id ? 'active' : ''}`}
+                  onClick={() => onGraphToolChange(t.id)}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="control-group">
+              <span className="group-label">Edge Wt</span>
+              <button
+                id="graph-weight-dec-btn"
+                type="button"
+                className="tool-btn"
+                onClick={() => onEdgeWeightChange(Math.max(1, edgeWeight - 1))}
+                aria-label="Decrease edge weight"
+              >
+                -
+              </button>
+              <span
+                className="mono-num"
+                style={{ minWidth: 24, textAlign: 'center', fontSize: '0.82rem' }}
+              >
+                {edgeWeight}
+              </span>
+              <button
+                id="graph-weight-inc-btn"
+                type="button"
+                className="tool-btn"
+                onClick={() => onEdgeWeightChange(Math.min(20, edgeWeight + 1))}
+                aria-label="Increase edge weight"
+              >
+                +
+              </button>
+            </div>
+
+            <div className="control-group">
+              <span className="group-label">Presets</span>
+              <button
+                id="preset-graph-exam-btn"
+                type="button"
+                className="tool-btn"
+                onClick={() => onGraphPreset('classicExam')}
+              >
+                Exam Graph
+              </button>
+              <button
+                id="preset-graph-diamond-btn"
+                type="button"
+                className="tool-btn"
+                onClick={() => onGraphPreset('diamondTrap')}
+              >
+                Diamond Trap
+              </button>
+              <button
+                id="clear-path-btn"
+                type="button"
+                className="tool-btn"
+                onClick={onClearPath}
+              >
+                Clear Path
+              </button>
+              <button
+                id="preset-graph-empty-btn"
+                type="button"
+                className="tool-btn"
+                onClick={() => onGraphPreset('empty')}
+              >
+                New Graph
               </button>
             </div>
           </>
