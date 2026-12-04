@@ -46,16 +46,19 @@ export class MinHeap<T> {
       const left = idx * 2 + 1;
       const right = left + 1;
       let smallest = idx;
+      let smallestItem = item;
 
-      if (left < n && this.compare(this.data[left], this.data[smallest]) < 0) {
+      if (left < n && this.compare(this.data[left], smallestItem) < 0) {
         smallest = left;
+        smallestItem = this.data[left];
       }
-      if (right < n && this.compare(this.data[right], this.data[smallest]) < 0) {
+      if (right < n && this.compare(this.data[right], smallestItem) < 0) {
         smallest = right;
+        smallestItem = this.data[right];
       }
       if (smallest === idx) break;
 
-      this.data[idx] = this.data[smallest];
+      this.data[idx] = smallestItem;
       idx = smallest;
     }
     this.data[idx] = item;

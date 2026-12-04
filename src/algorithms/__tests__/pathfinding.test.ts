@@ -3,7 +3,11 @@ import { MinHeap } from '../structures/MinHeap';
 import { runAStar } from '../pathfinding/astar';
 import { runBfs } from '../pathfinding/bfs';
 import { runDijkstra } from '../pathfinding/dijkstra';
-import { createEmptyBoard, generateRecursiveDivisionMaze } from '../../presets/gridPresets';
+import {
+  createEmptyBoard,
+  generateRecursiveDivisionMaze,
+  generateWeightedScatter,
+} from '../../presets/gridPresets';
 import { WEIGHT_COST } from '../../types/visualizer';
 
 describe('MinHeap', () => {
@@ -95,5 +99,15 @@ describe('Pathfinding algorithms', () => {
     const res = runAStar(maze);
     expect(res.found).toBe(true);
     expect(res.pathLength).toBeGreaterThan(0);
+  });
+
+  it('guarantees A* totalCost equals Dijkstra totalCost across 50 Weighted Frontier boards', () => {
+    for (let i = 0; i < 50; i++) {
+      const board = generateWeightedScatter();
+      const dijkstra = runDijkstra(board);
+      const astar = runAStar(board);
+      expect(astar.found).toBe(dijkstra.found);
+      expect(astar.totalCost).toBe(dijkstra.totalCost);
+    }
   });
 });
