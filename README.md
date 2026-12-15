@@ -2,6 +2,8 @@
 
 An interactive, 60fps HTML5 `<canvas>` playground for exploring **A\* Search**, **Dijkstra's Algorithm**, **Breadth-First Search (BFS)**, **QuickSort**, and **MergeSort** with deterministic step-by-step playback, timeline scrubbing, and continuous speed controls.
 
+**Live Demo:** https://stucke03.github.io/Sorting_And_Pathfinding_Visualizer/
+
 ---
 
 ## Key Features
